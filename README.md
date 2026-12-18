@@ -23,3 +23,9 @@ dashboard, sign_to_speech, speech_to_sign, avatar_studio, history, settings.
 2. The "Deploy web" workflow publishes `https://<user>.github.io/<repo>/`.
 3. Open that link in Safari on the iPhone -> Share -> **Add to Home Screen**. It runs full-screen like an app.
 Native iOS (optional): run the "Build iOS" workflow, download the .ipa, sideload with Sideloadly/AltStore (free Apple ID, 7-day expiry).
+
+## Real devices (step 1: link layer)
+- `lib/link/` — BLE (Nordic UART) and Wi-Fi (WebSocket) links, one JSON message per line. Spec: `docs/PROTOCOL.md`.
+- Connect from Dashboard / Settings -> "اتصال". Without a device the app stays in simulation mode.
+- `firmware/esp32_echo_link.ino` — test sketch for an ESP32 to verify the link before camera/mic code exists.
+- Android APK: Actions -> "Build Android (APK)" -> Run workflow, then download `app-release.apk` from the repo's Releases.

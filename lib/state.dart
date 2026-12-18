@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'data/signs.dart';
+import 'link/device_link.dart';
+import 'link/protocol.dart';
 
 class AppSettings {
   String outLang = 'msa', theme = 'system';
@@ -57,6 +60,8 @@ class AvatarPreset {
 
 class Device {
   bool on = true, display = true;
+  bool linked = false; // true when connected to a real device (BLE / Wi-Fi)
+  String linkLabel = '';
   double battery;
   int signal;
   String fw;
@@ -128,7 +133,7 @@ class AppState extends ChangeNotifier {
     _batt = Timer.periodic(const Duration(seconds: 15), (_) {
       if (!running) return;
       for (final d in [brooch, glasses]) {
-        if (d.on) d.battery = (d.battery - .15).clamp(1, 100);
+        if (d.on && !d.linked) d.battery = (d.battery - .15).clamp(1, 100);
       }
       save();
     });
@@ -179,23 +184,145 @@ class AppState extends ChangeNotifier {
     save();
   }
 
+  // ---------- real device links (BLE / Wi-Fi) ----------
+  final Map<bool, _Slot> _slots = {true: _Slot(), false: _Slot()};
+  final incomingSign = StreamController<Map<String, dynamic>>.broadcast();
+  final incomingSpeech = StreamController<Map<String, dynamic>>.broadcast();
+
+  Device dev(bool isBrooch) => isBrooch ? brooch : glasses;
+  DeviceLink? linkOf(bool isBrooch) => _slots[isBrooch]!.link;
+  bool _ready(bool isBrooch) => linkOf(isBrooch)?.state.value == LinkState.connected;
+
+  void _send(bool isBrooch, Map<String, dynamic> m) {
+    if (_ready(isBrooch)) linkOf(isBrooch)!.send(m);
+  }
+
+  void _broadcast(Map<String, dynamic> m) {
+    _send(true, m);
+    _send(false, m);
+  }
+
+  Future<void> attach(bool isBrooch, DeviceLink l) async {
+    await detach(isBrooch, notify: false);
+    final slot = _slots[isBrooch]!;
+    final d = dev(isBrooch);
+    slot.link = l;
+    slot.listener = () {
+      final st = l.state.value;
+      if (st == LinkState.connected) {
+        d.on = true;
+        d.linked = true;
+        d.linkLabel = l.label;
+        l.send(Msg.cmd(running ? 'start' : 'stop'));
+        save();
+      } else if (st == LinkState.disconnected && slot.link == l) {
+        d.on = false;
+        d.linked = false;
+        d.linkLabel = '';
+        if (isBrooch && running) {
+          running = false;
+          since = null;
+        }
+        slot.link = null;
+        save();
+      }
+    };
+    l.state.addListener(slot.listener!);
+    slot.sub = l.messages.listen((m) => _onMsg(isBrooch, m));
+    try {
+      await l.connect();
+    } catch (_) {
+      l.state.removeListener(slot.listener!);
+      await slot.sub?.cancel();
+      slot.link = null;
+      slot.sub = null;
+      slot.listener = null;
+      d.on = false;
+      d.linked = false;
+      save();
+      rethrow;
+    }
+  }
+
+  Future<void> detach(bool isBrooch, {bool notify = true}) async {
+    final slot = _slots[isBrooch]!;
+    final l = slot.link;
+    if (l == null) return;
+    if (slot.listener != null) l.state.removeListener(slot.listener!);
+    await slot.sub?.cancel();
+    slot.link = null;
+    slot.sub = null;
+    slot.listener = null;
+    try {
+      await l.disconnect();
+    } catch (_) {}
+    final d = dev(isBrooch);
+    d.on = false;
+    d.linked = false;
+    d.linkLabel = '';
+    if (isBrooch && running) {
+      running = false;
+      since = null;
+    }
+    if (notify) save();
+  }
+
+  void _onMsg(bool isBrooch, Map<String, dynamic> m) {
+    final d = dev(isBrooch);
+    switch (m['t']) {
+      case 'status':
+        if (m['batt'] is num) d.battery = (m['batt'] as num).toDouble().clamp(0, 100).toDouble();
+        if (m['sig'] is num) d.signal = (m['sig'] as num).toInt().clamp(0, 4).toInt();
+        if (m['fw'] is String) d.fw = m['fw'] as String;
+        save();
+      case 'sign':
+        if (incomingSign.hasListener) {
+          incomingSign.add(m); // the sign-to-speech screen is open and handles it
+        } else {
+          _signHeadless(m);
+        }
+      case 'speech':
+        final text = (m['text'] ?? '').toString().trim();
+        if (text.isEmpty || !running) return;
+        addHistory('t2s', text, 0, 0);
+        sendToGlasses(Msg.show(translateText(text), avatar.speed, false));
+        incomingSpeech.add(m);
+    }
+  }
+
+  void _signHeadless(Map<String, dynamic> m) {
+    if (!running) return;
+    final i = signIndexFrom(m);
+    if (i == null) return;
+    final conf = (m['conf'] is num) ? (m['conf'] as num).toDouble() : 1.0;
+    if (conf < settings.threshold) return;
+    final text = signText(kSigns[i], settings.outLang);
+    if (settings.autoSpeak) speak(text);
+    addHistory('s2t', text, conf, (m['ms'] is num) ? (m['ms'] as num).toInt() : 0);
+  }
+
   String toggleSystem() {
     if (!running) {
       if (!brooch.on) return 'البروش غير متصل. وصّله أولاً.';
       running = true;
       since = DateTime.now();
-      save();
-      return 'تم تشغيل النظام';
+    } else {
+      running = false;
+      since = null;
     }
-    running = false;
-    since = null;
+    _broadcast(Msg.cmd(running ? 'start' : 'stop'));
     save();
-    return 'تم إيقاف النظام';
+    return running ? 'تم تشغيل النظام' : 'تم إيقاف النظام';
   }
 
+  /// Simulated on/off, or disconnect when a real link exists.
   String setDevice(bool isBrooch, bool on) {
-    (isBrooch ? brooch : glasses).on = on;
-    var msg = on ? 'تم الاتصال' : 'تم الفصل';
+    if (!on && linkOf(isBrooch) != null) {
+      detach(isBrooch);
+      return 'تم الفصل';
+    }
+    dev(isBrooch).on = on;
+    var msg = on ? 'تم الاتصال (وضع المحاكاة)' : 'تم الفصل';
     if (isBrooch && !on && running) {
       running = false;
       since = null;
@@ -203,6 +330,39 @@ class AppState extends ChangeNotifier {
     }
     save();
     return msg;
+  }
+
+  void setMute({bool? spk, bool? mic}) {
+    if (spk != null) mutedSpk = spk;
+    if (mic != null) mutedMic = mic;
+    _send(true, Msg.mute(mutedSpk, mutedMic));
+    save();
+  }
+
+  void setGlassesDisplay(bool on) {
+    glasses.display = on;
+    _send(false, Msg.display(on));
+    save();
+  }
+
+  void pushGlassesSettings() {
+    _send(false, Msg.settings(bright: settings.glassesBright.round(), subtitles: settings.subtitles, volume: settings.volume));
+  }
+
+  String findGlasses() {
+    if (_ready(false)) {
+      _send(false, Msg.find());
+      return 'النظارة تصدر صوتاً الآن';
+    }
+    return glasses.on ? 'النظارة في وضع المحاكاة' : 'النظارة غير متصلة';
+  }
+
+  String sendToGlasses(Map<String, dynamic> m) {
+    if (_ready(false)) {
+      _send(false, m);
+      return 'تم الإرسال إلى النظارة';
+    }
+    return glasses.on ? 'تم الإرسال (وضع المحاكاة)' : 'النظارة غير متصلة';
   }
 
   void addHistory(String dir, String text, double conf, int ms) {
@@ -243,4 +403,10 @@ class AppState extends ChangeNotifier {
       await _tts.stop();
     } catch (_) {}
   }
+}
+
+class _Slot {
+  DeviceLink? link;
+  StreamSubscription<Map<String, dynamic>>? sub;
+  VoidCallback? listener;
 }

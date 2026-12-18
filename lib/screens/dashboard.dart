@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../state.dart';
 import '../widgets/common.dart';
+import '../widgets/connect_sheet.dart';
 
 class DashboardScreen extends StatefulWidget {
   DashboardScreen({super.key});
@@ -73,23 +74,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ]),
         const SizedBox(height: 4),
         Row(children: [const Text('إصدار البرنامج'), const Spacer(), Text(d.fw)]),
+        Row(children: [const Text('مصدر البيانات'), const Spacer(), Text(d.linked ? d.linkLabel : 'محاكاة')]),
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 4, children: [
-          OutlinedButton(onPressed: () => toast(c, app.setDevice(isBrooch, !d.on)), child: Text(d.on ? 'فصل' : 'اتصال')),
+          OutlinedButton(onPressed: () => d.on ? toast(c, app.setDevice(isBrooch, false)) : showConnectSheet(c, isBrooch), child: Text(d.on ? 'فصل' : 'اتصال')),
           if (isBrooch) ...[
             OutlinedButton.icon(
-                onPressed: () => app.update(() => app.mutedSpk = !app.mutedSpk),
+                onPressed: () => app.setMute(spk: !app.mutedSpk),
                 icon: const Icon(Icons.volume_up, size: 18),
                 label: Text(app.mutedSpk ? 'تشغيل السماعة' : 'كتم السماعة')),
             OutlinedButton(
-                onPressed: () => app.update(() => app.mutedMic = !app.mutedMic),
+                onPressed: () => app.setMute(mic: !app.mutedMic),
                 child: Text(app.mutedMic ? 'تشغيل الميكروفون' : 'كتم الميكروفون')),
           ] else ...[
             OutlinedButton.icon(
-                onPressed: () => app.update(() => d.display = !d.display),
+                onPressed: () => app.setGlassesDisplay(!d.display),
                 icon: const Icon(Icons.visibility, size: 18),
                 label: Text(d.display ? 'إطفاء الشاشة' : 'تشغيل الشاشة')),
-            OutlinedButton(onPressed: () => toast(c, d.on ? 'النظارة تصدر صوتاً الآن' : 'النظارة غير متصلة'), child: const Text('البحث عن النظارة')),
+            OutlinedButton(onPressed: () => toast(c, app.findGlasses()), child: const Text('البحث عن النظارة')),
           ],
         ]),
       ]),

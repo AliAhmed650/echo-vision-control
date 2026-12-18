@@ -33,28 +33,42 @@ class _State extends State<SignToSpeechScreen> with SingleTickerProviderStateMix
 
   @override
   void dispose() {
+    _devSub?.cancel();
     _timer?.cancel();
     _anim.dispose();
     app.stopSpeak();
     super.dispose();
   }
 
-  void _recognize(int i, double conf) {
+  StreamSubscription<Map<String, dynamic>>? _devSub;
+
+  @override
+  void initState() {
+    super.initState();
+    // Signs coming from the real brooch.
+    _devSub = app.incomingSign.stream.listen((m) {
+      final i = signIndexFrom(m);
+      if (i == null || !mounted) return;
+      _recognize(i, (m['conf'] is num) ? (m['conf'] as num).toDouble() : 1.0, ms: (m['ms'] is num) ? (m['ms'] as num).toInt() : null);
+    });
+  }
+
+  void _recognize(int i, double conf, {int? ms}) {
     if (!app.running) {
       toast(context, 'شغّل النظام أولاً');
       return;
     }
     final s = kSigns[i];
-    final ms = 220 + _rnd.nextInt(160);
+    ms ??= 220 + _rnd.nextInt(160);
     if (conf < app.settings.threshold) {
-      setState(() => _fb = _Fb('low', s, conf, ms));
+      setState(() => _fb = _Fb('low', s, conf, ms!));
       return;
     }
     setState(() {
-      _fb = _Fb('ok', s, conf, ms);
+      _fb = _Fb('ok', s, conf, ms!);
       _words.add(signText(s, app.settings.outLang));
       _confs.add(conf);
-      _lastMs = ms;
+      _lastMs = ms!;
     });
     if (app.settings.haptics) HapticFeedback.lightImpact();
     if (app.settings.autoSpeak) app.speak(_words.last);

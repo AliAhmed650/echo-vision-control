@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../data/signs.dart';
 import '../state.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
+import '../link/protocol.dart';
 
 class SpeechToSignScreen extends StatefulWidget {
   const SpeechToSignScreen({super.key});
@@ -22,9 +24,17 @@ class _State extends State<SpeechToSignScreen> {
   static const _samples = ['مرحبا ازيك', 'أنا عايز ماء', 'أين الحمام', 'محتاج مساعدة دكتور', 'صباح الخير شكرا', 'أنا تعبان محمد'];
   static const _quick = ['مرحبا ازيك', 'شكرا من فضلك', 'أين الحمام', 'أحتاج مساعدة', 'أنا اسمي علي', 'أريد أكل', 'مع السلامة'];
 
+  StreamSubscription<Map<String, dynamic>>? _devSub;
+
   @override
   void initState() {
     super.initState();
+    // Speech recognised by the real brooch: show it (history + glasses are handled in AppState).
+    _devSub = app.incomingSpeech.stream.listen((m) {
+      if (!mounted) return;
+      _tx.text = (m['text'] ?? '').toString();
+      _run(save: false, send: false);
+    });
     final p = app.pendingT2S;
     if (p != null) {
       app.pendingT2S = null;
@@ -35,6 +45,7 @@ class _State extends State<SpeechToSignScreen> {
 
   @override
   void dispose() {
+    _devSub?.cancel();
     _ctrl.dispose();
     _tx.dispose();
     super.dispose();
@@ -54,7 +65,7 @@ class _State extends State<SpeechToSignScreen> {
     });
   }
 
-  void _run({bool save = true}) {
+  void _run({bool save = true, bool send = true}) {
     final t = _tx.text.trim();
     if (t.isEmpty) return toast(context, 'اكتب جملة أولاً');
     if (!app.running) return toast(context, 'شغّل النظام أولاً');
@@ -63,6 +74,7 @@ class _State extends State<SpeechToSignScreen> {
       _cur = -1;
     });
     if (save) app.addHistory('t2s', t, 0, 0);
+    if (send) app.sendToGlasses(Msg.show(_units, app.avatar.speed, app.settings.loopPlayback));
     _start();
   }
 
@@ -189,7 +201,7 @@ class _State extends State<SpeechToSignScreen> {
           OutlinedButton.icon(
               onPressed: () {
                 if (_units.isEmpty) return toast(context, 'ترجم جملة أولاً');
-                toast(context, app.glasses.on ? 'تم إرسال التسلسل إلى النظارة' : 'النظارة غير متصلة');
+                toast(context, app.sendToGlasses(Msg.show(_units, app.avatar.speed, app.settings.loopPlayback)));
               },
               icon: const Icon(Icons.send, size: 18),
               label: const Text('إرسال إلى النظارة')),

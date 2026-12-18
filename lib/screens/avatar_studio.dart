@@ -3,6 +3,7 @@ import '../data/signs.dart';
 import '../state.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
+import '../link/protocol.dart';
 
 class AvatarStudioScreen extends StatefulWidget {
   const AvatarStudioScreen({super.key});
@@ -195,7 +196,10 @@ class _State extends State<AvatarStudioScreen> {
                 },
                 child: const Text('استعادة الافتراضي')),
             FilledButton.icon(
-                onPressed: () => toast(context, app.glasses.on ? 'تم إرسال الإعدادات إلى النظارة' : 'النظارة غير متصلة'),
+                onPressed: () {
+                  toast(context, app.sendToGlasses(Msg.avatar(a.toJson())));
+                  app.pushGlassesSettings();
+                },
                 icon: const Icon(Icons.send, size: 18),
                 label: const Text('إرسال إلى النظارة')),
           ]),

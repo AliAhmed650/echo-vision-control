@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../state.dart';
 import '../widgets/common.dart';
+import '../widgets/connect_sheet.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -27,8 +28,8 @@ class _State extends State<SettingsScreen> {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       title: Text(name),
-      subtitle: Text(d.on ? 'متصل · بطارية ${d.battery.round()}% · إصدار ${d.fw}' : 'غير متصل'),
-      trailing: OutlinedButton(onPressed: () => toast(c, app.setDevice(isBrooch, !d.on)), child: Text(d.on ? 'فصل' : 'اقتران')),
+      subtitle: Text(d.on ? '${d.linked ? d.linkLabel : 'محاكاة'} · بطارية ${d.battery.round()}% · إصدار ${d.fw}' : 'غير متصل'),
+      trailing: OutlinedButton(onPressed: () => d.on ? toast(c, app.setDevice(isBrooch, false)) : showConnectSheet(c, isBrooch), child: Text(d.on ? 'فصل' : 'اقتران')),
     );
   }
 
@@ -93,8 +94,14 @@ class _State extends State<SettingsScreen> {
         AppCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const H2('شاشة النظارة'),
-          SliderRow('السطوع', s.glassesBright, 20, 100, '${s.glassesBright.round()}%', (v) => app.update(() => s.glassesBright = v), divisions: 16),
-          SwitchRow('ترجمة نصية مع الأفاتار', s.subtitles, (v) => app.update(() => s.subtitles = v)),
+          SliderRow('السطوع', s.glassesBright, 20, 100, '${s.glassesBright.round()}%', (v) {
+            app.update(() => s.glassesBright = v);
+            app.pushGlassesSettings();
+          }, divisions: 16),
+          SwitchRow('ترجمة نصية مع الأفاتار', s.subtitles, (v) {
+            app.update(() => s.subtitles = v);
+            app.pushGlassesSettings();
+          }),
           OutlinedButton(onPressed: () => navIndex.value = 3, child: const Text('فتح استوديو الأفاتار')),
         ])),
         AppCard(

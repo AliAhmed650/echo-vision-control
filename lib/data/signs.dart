@@ -137,3 +137,15 @@ List<Unit> translateText(String text) {
   }
   return units;
 }
+
+/// Finds a sign index from a device message: {"i": 3} or {"ar": "شكرا"}.
+int? signIndexFrom(Map<String, dynamic> m) {
+  final i = m['i'];
+  if (i is int && i >= 0 && i < kSigns.length) return i;
+  final ar = m['ar'];
+  if (ar is String) {
+    final k = kSigns.indexWhere((s) => normAr(s.ar) == normAr(ar));
+    if (k >= 0) return k;
+  }
+  return null;
+}
