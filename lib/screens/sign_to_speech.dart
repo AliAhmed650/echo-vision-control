@@ -132,7 +132,7 @@ class _State extends State<SignToSpeechScreen> with SingleTickerProviderStateMix
         if ((_cat == 'الكل' || kSigns[i].cat == _cat) && (qn.isEmpty || normAr(kSigns[i].ar).contains(qn))) i
     ];
 
-    return Page('ترجمة الإشارة إلى صوت', 'البروش يلتقط الإشارات ويحوّلها إلى كلام عربي.', [
+    return AppPage('ترجمة الإشارة إلى صوت', 'البروش يلتقط الإشارات ويحوّلها إلى كلام عربي.', [
       if (!app.running) StoppedBanner(() => toast(context, app.toggleSystem())),
       TwoCol([
         ClipRRect(

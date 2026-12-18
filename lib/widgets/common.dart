@@ -91,10 +91,10 @@ class SliderRow extends StatelessWidget {
 }
 
 /// Screen scaffold: title, subtitle, and content with a max width.
-class Page extends StatelessWidget {
+class AppPage extends StatelessWidget {
   final String title, sub;
   final List<Widget> children;
-  const Page(this.title, this.sub, this.children, {super.key});
+  const AppPage(this.title, this.sub, this.children, {super.key});
   @override
   Widget build(BuildContext context) => Align(
         alignment: Alignment.topCenter,

@@ -126,6 +126,6 @@ class _State extends State<HistoryScreen> {
         ])),
       ])));
     }
-    return Page('سجل الترجمة', '${app.history.length} ترجمة محفوظة${app.settings.saveHistory ? '' : ' · حفظ السجل متوقف من الإعدادات'}', children);
+    return AppPage('سجل الترجمة', '${app.history.length} ترجمة محفوظة${app.settings.saveHistory ? '' : ' · حفظ السجل متوقف من الإعدادات'}', children);
   }
 }

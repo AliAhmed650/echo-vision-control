@@ -36,7 +36,7 @@ class _State extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final s = app.settings;
     final cs = Theme.of(context).colorScheme;
-    return Page('الإعدادات', 'تُحفظ تلقائياً على هذا الجهاز.', [
+    return AppPage('الإعدادات', 'تُحفظ تلقائياً على هذا الجهاز.', [
       TwoCol([
         AppCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

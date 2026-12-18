@@ -82,7 +82,7 @@ class _State extends State<SpeechToSignScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final matched = _units.where((u) => u.matched).length;
-    return Page('ترجمة الصوت إلى إشارة', 'ما يقوله المتحدث يتحول إلى أفاتار يشير على النظارة.', [
+    return AppPage('ترجمة الصوت إلى إشارة', 'ما يقوله المتحدث يتحول إلى أفاتار يشير على النظارة.', [
       if (!app.running) StoppedBanner(() => toast(context, app.toggleSystem())),
       TwoCol([
         AppCard(

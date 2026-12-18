@@ -139,7 +139,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
     if (alerts.isEmpty) alerts.add((Icons.check_circle, 'كل شيء يعمل بشكل طبيعي.', Colors.green));
 
-    return Page('لوحة التحكم', 'حالة النظام والأجهزة في مكان واحد.', [
+    return AppPage('لوحة التحكم', 'حالة النظام والأجهزة في مكان واحد.', [
       AppCard(
           child: Row(children: [
         Expanded(

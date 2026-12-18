@@ -89,7 +89,7 @@ class _State extends State<AvatarStudioScreen> {
   Widget build(BuildContext context) {
     final a = app.avatar;
     final cs = Theme.of(context).colorScheme;
-    return Page('استوديو الأفاتار', 'خصّص شكل الأفاتار الذي يظهر على النظارة وجرّبه قبل الإرسال.', [
+    return AppPage('استوديو الأفاتار', 'خصّص شكل الأفاتار الذي يظهر على النظارة وجرّبه قبل الإرسال.', [
       TwoCol([
         AppCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
