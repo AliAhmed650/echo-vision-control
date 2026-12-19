@@ -92,10 +92,12 @@ select{background:var(--surface2);border:1px solid var(--line);border-radius:10p
   <div class="row" style="margin:8px 0">
     <label class="muted"><input type="checkbox" id="speak" checked> نطق الكلمة</label>
   </div>
+  <div id="sentenceBox">
   <div id="sentence" style="min-height:40px"></div>
   <div class="row">
     <button id="say">نطق الجملة</button>
     <button id="clear">مسح</button>
+  </div>
   </div>
   <p class="muted">كل إشارة بيتعرف عليها بتتبعت لتطبيق Echo Vision لو مفتوح في نفس المتصفح.</p>
 </section>
@@ -190,9 +192,18 @@ function predict(samples, v, scale, k = 5) {
 // CORE END -----------------------------------------------------------------
 
 const SIGNS = ['مرحبا','السلام عليكم','صباح الخير','مع السلامة','شكرا','من فضلك','آسف','نعم','لا','أنا','أنت','اسمي','كيف حالك','بخير','أريد','أين','ماء','أكل','حمام','أحتاج مساعدة','دكتور','مستشفى','تعبان','أحبك','__none__'];
-const NAME = s => s === '__none__' ? 'لا إشارة (خلفية)' : s;
 const $ = id => document.getElementById(id);
+const NAME = s => s === '__none__' ? 'لا إشارة (خلفية)' : s;
 const TARGET = 20;
+const EMBED = new URLSearchParams(location.search).get('embed') === '1';
+if (EMBED) { // shown inside the Echo Vision app: the app speaks / keeps the sentence
+  document.querySelector('h1').hidden = true;
+  document.querySelector('.sub').hidden = true;
+  document.body.style.padding = '0 0 12px';
+  $('sentenceBox').hidden = true;
+  $('speak').checked = false;
+  $('speak').parentElement.hidden = true;
+}
 
 /* ---- storage (IndexedDB, falls back to memory) ---- */
 let mem = [], idb = null;

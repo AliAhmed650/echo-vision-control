@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../data/signs.dart';
 import '../state.dart';
+import '../web/embed.dart';
 import '../widgets/common.dart';
 
 class _Fb {
@@ -36,17 +37,27 @@ class _State extends State<SignToSpeechScreen> with SingleTickerProviderStateMix
   @override
   void dispose() {
     _devSub?.cancel();
+    _labSub?.cancel();
     _timer?.cancel();
     _anim.dispose();
     app.stopSpeak();
     super.dispose();
   }
 
-  StreamSubscription<Map<String, dynamic>>? _devSub;
+  StreamSubscription<Map<String, dynamic>>? _devSub, _labSub;
+  bool _real = false;
 
   @override
   void initState() {
     super.initState();
+    if (kIsWeb) {
+      // Signs recognised by Sign Lab (embedded camera).
+      _labSub = signLabMessages().listen((m) {
+        final i = signIndexFrom(m);
+        if (i == null || !mounted) return;
+        _recognize(i, (m['conf'] is num) ? (m['conf'] as num).toDouble() : 1.0, ms: (m['ms'] is num) ? (m['ms'] as num).toInt() : null);
+      });
+    }
     // Signs coming from the real brooch.
     _devSub = app.incomingSign.stream.listen((m) {
       final i = signIndexFrom(m);
@@ -150,22 +161,26 @@ class _State extends State<SignToSpeechScreen> with SingleTickerProviderStateMix
 
     return AppPage('ترجمة الإشارة إلى صوت', 'البروش يلتقط الإشارات ويحوّلها إلى كلام عربي.', [
       if (!app.running) StoppedBanner(() => toast(context, app.toggleSystem())),
-      AppCard(
-          child: Row(children: [
-        const Icon(Icons.videocam_outlined),
-        const SizedBox(width: 10),
-        const Expanded(child: Text('عايز تجرب بكاميرا حقيقية؟ افتح Sign Lab، سجّل إشاراتك وجرّب التعرف عليها.')),
-        const SizedBox(width: 8),
-        FilledButton.tonal(
-          onPressed: () => launchUrl(
-            kIsWeb ? Uri.base.resolve('signlab/') : Uri.parse('https://aliahmed650.github.io/echo-vision-control/signlab/'),
-            mode: LaunchMode.externalApplication,
+      if (kIsWeb)
+        AppCard(
+            child: SwitchRow('استخدام الكاميرا الحقيقية (Sign Lab)', _real, (v) => setState(() => _real = v),
+                subtitle: 'سجّل إشاراتك مرة واحدة، وبعدها أي إشارة بيتعرف عليها بتدخل الجملة وتتنطق وتتسجل هنا.'))
+      else
+        AppCard(
+            child: Row(children: [
+          const Icon(Icons.videocam_outlined),
+          const SizedBox(width: 10),
+          const Expanded(child: Text('عايز تجرب بكاميرا حقيقية؟ افتح Sign Lab في المتصفح.')),
+          const SizedBox(width: 8),
+          FilledButton.tonal(
+            onPressed: () => launchUrl(Uri.parse('https://aliahmed650.github.io/echo-vision-control/signlab/'), mode: LaunchMode.externalApplication),
+            child: const Text('فتح Sign Lab'),
           ),
-          child: const Text('فتح Sign Lab'),
-        ),
-      ])),
+        ])),
       TwoCol([
-        ClipRRect(
+        _real
+            ? SizedBox(height: 700, child: signLabView())
+            : ClipRRect(
           borderRadius: BorderRadius.circular(16),
           child: AspectRatio(
             aspectRatio: 16 / 10,
