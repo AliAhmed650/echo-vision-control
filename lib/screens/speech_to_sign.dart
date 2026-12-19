@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import '../data/signs.dart';
+import '../speech/web_stt.dart';
 import '../state.dart';
 import '../widgets/avatar.dart';
 import '../widgets/common.dart';
@@ -110,6 +112,7 @@ class _State extends State<SpeechToSignScreen> {
           return null;
         }
         _locale = pick((id) => id.replaceAll('-', '_').toLowerCase() == 'ar_eg') ?? pick((id) => id.toLowerCase().startsWith('ar'));
+        if (_locale == null && kIsWeb) _locale = 'ar-EG';
       }
     } catch (_) {
       _sttOk = false;
@@ -117,7 +120,68 @@ class _State extends State<SpeechToSignScreen> {
   }
 
   /// Real speech recognition (phone microphone, Arabic). Falls back to a simulated phrase if unavailable.
+  String _webErr(String e) => switch (e) {
+        'not-allowed' => 'الميكروفون مرفوض. اسمح به للموقع من إعدادات Safari.',
+        'service-not-allowed' => 'خدمة الإملاء مقفولة. فعّلها: الإعدادات ← عام ← لوحة المفاتيح ← تفعيل الإملاء.',
+        'no-speech' => 'ماسمعتش صوت. اضغط وتكلم على طول.',
+        'audio-capture' => 'مفيش ميكروفون متاح.',
+        'language-not-supported' => 'اللغة العربية مش مدعومة على الجهاز ده.',
+        'aborted' => 'الاستماع اتقطع. جرّب تاني.',
+        _ => 'خطأ في التعرف على الصوت: $e',
+      };
+
+  /// Web: must start the recognizer synchronously inside the tap (Safari requirement).
+  void _micWeb({String lang = 'ar-EG'}) {
+    if (_listening) {
+      webStt.stop();
+      return;
+    }
+    if (app.mutedMic) return toast(context, 'ميكروفون البروش مكتوم');
+    if (!webStt.supported) {
+      toast(context, 'المتصفح ده مش بيدعم التعرف على الكلام. استخدم Safari أو Chrome.');
+      _simulateMic();
+      return;
+    }
+    _gotFinal = false;
+    setState(() => _listening = true);
+    webStt.start(
+      lang: lang,
+      onResult: (text, isFinal) {
+        if (!mounted) return;
+        setState(() => _tx.text = text);
+        if (isFinal && !_gotFinal) {
+          _gotFinal = true;
+          _run();
+        }
+      },
+      onError: (e) {
+        if (!mounted) return;
+        setState(() => _listening = false);
+        if (e == 'language-not-supported' && lang == 'ar-EG') {
+          toast(context, 'اللهجة المصرية مش مدعومة، اضغط تاني وهجرب العربية العامة.');
+          _webLang = 'ar-SA';
+          return;
+        }
+        toast(context, _webErr(e));
+      },
+      onEnd: () {
+        if (!mounted) return;
+        if (_listening) setState(() => _listening = false);
+        if (!_gotFinal && _tx.text.trim().isNotEmpty) {
+          _gotFinal = true;
+          _run();
+        }
+      },
+    );
+  }
+
+  String _webLang = 'ar-EG';
+
   Future<void> _mic() async {
+    if (kIsWeb) {
+      _micWeb(lang: _webLang);
+      return;
+    }
     if (_listening) {
       await _stt.stop();
       if (mounted) setState(() => _listening = false);
