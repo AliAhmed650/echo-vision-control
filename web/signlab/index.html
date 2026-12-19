@@ -393,7 +393,23 @@ $('wipe').onclick = async () => {
   await dbClear(); await reload(); wipeArmed = false; $('wipe').textContent = 'مسح كل البيانات';
 };
 
-(async () => { idb = await openDB(); await reload(); $('status').textContent = 'اضغط تشغيل الكاميرا'; })();
+/* ---- built-in dataset: if this browser has no samples, load dataset.json shipped next to this page ---- */
+async function loadBundled() {
+  try {
+    const r = await fetch('dataset.json', { cache: 'no-cache' });
+    if (!r.ok) return;
+    const d = await r.json();
+    if (d.frames !== N_FRAMES || d.dim !== DIM || !Array.isArray(d.samples)) return;
+    for (const s of d.samples) await dbAdd({ label: s.label, v: new Float32Array(s.v), ts: Date.now() });
+    await reload();
+    $('datamsg').textContent = `تم تحميل ${d.samples.length} عينة جاهزة تلقائياً.`;
+  } catch (e) { /* no bundled dataset: fine */ }
+}
+(async () => {
+  idb = await openDB(); await reload();
+  if (!samples.length) await loadBundled();
+  $('status').textContent = 'اضغط تشغيل الكاميرا';
+})();
 </script>
 </body>
 </html>
