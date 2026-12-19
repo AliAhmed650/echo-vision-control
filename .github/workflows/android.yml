@@ -21,26 +21,17 @@ jobs:
           cp -r lib /tmp/lib && cp pubspec.yaml /tmp/pubspec.yaml
           flutter create . --project-name echo_vision_control --org com.aliahmed --platforms=android
           rm -rf lib && cp -r /tmp/lib lib && cp /tmp/pubspec.yaml pubspec.yaml && rm -rf test
-      - name: Add Bluetooth / network permissions
-        run: |
-          python3 - <<'PY'
-          p = 'android/app/src/main/AndroidManifest.xml'
-          s = open(p, encoding='utf-8').read()
-          perms = '''    <uses-permission android:name="android.permission.INTERNET"/>
-              <uses-permission android:name="android.permission.VIBRATE"/>
-              <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
-              <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
-              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30"/>
-              <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
-              <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
-              <uses-feature android:name="android.hardware.bluetooth_le" android:required="false"/>
-              '''
-          s = s.replace('<application', perms + '<application', 1)
-          s = s.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
-          open(p, 'w', encoding='utf-8').write(s)
-          PY
+      - name: Add permissions to AndroidManifest
+        run: python3 tools/patch_android_manifest.py
       - run: flutter pub get
-      - run: flutter build apk --release
+      - name: Build APK (retry on network errors)
+        run: |
+          for i in 1 2 3 4; do
+            flutter build apk --release && exit 0
+            echo "Attempt $i failed, waiting before retry..."
+            sleep $((i * 45))
+          done
+          exit 1
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
