@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 import '../data/signs.dart';
 import '../state.dart';
 import '../widgets/avatar.dart';
@@ -25,6 +26,9 @@ class _State extends State<SpeechToSignScreen> {
   static const _quick = ['مرحبا ازيك', 'شكرا من فضلك', 'أين الحمام', 'أحتاج مساعدة', 'أنا اسمي علي', 'أريد أكل', 'مع السلامة'];
 
   StreamSubscription<Map<String, dynamic>>? _devSub;
+  final stt.SpeechToText _stt = stt.SpeechToText();
+  bool _sttOk = false, _gotFinal = false;
+  String? _locale;
 
   @override
   void initState() {
@@ -46,6 +50,7 @@ class _State extends State<SpeechToSignScreen> {
   @override
   void dispose() {
     _devSub?.cancel();
+    _stt.cancel();
     _ctrl.dispose();
     _tx.dispose();
     super.dispose();
@@ -78,14 +83,78 @@ class _State extends State<SpeechToSignScreen> {
     _start();
   }
 
+  Future<void> _initStt() async {
+    try {
+      _sttOk = await _stt.initialize(
+        onStatus: (st) {
+          if ((st == 'done' || st == 'notListening') && mounted && _listening) {
+            setState(() => _listening = false);
+            if (!_gotFinal && _tx.text.trim().isNotEmpty) {
+              _gotFinal = true;
+              _run();
+            }
+          }
+        },
+        onError: (e) {
+          if (!mounted) return;
+          setState(() => _listening = false);
+          toast(context, 'تعذر التعرف على الصوت (${e.errorMsg}). جرّب تاني.');
+        },
+      );
+      if (_sttOk) {
+        final ls = await _stt.locales();
+        String? pick(bool Function(String) f) {
+          for (final l in ls) {
+            if (f(l.localeId)) return l.localeId;
+          }
+          return null;
+        }
+        _locale = pick((id) => id.replaceAll('-', '_').toLowerCase() == 'ar_eg') ?? pick((id) => id.toLowerCase().startsWith('ar'));
+      }
+    } catch (_) {
+      _sttOk = false;
+    }
+  }
+
+  /// Real speech recognition (phone microphone, Arabic). Falls back to a simulated phrase if unavailable.
   Future<void> _mic() async {
-    if (_listening) return;
+    if (_listening) {
+      await _stt.stop();
+      if (mounted) setState(() => _listening = false);
+      return;
+    }
     if (app.mutedMic) return toast(context, 'ميكروفون البروش مكتوم');
+    if (!_sttOk) await _initStt();
+    if (!mounted) return;
+    if (!_sttOk) {
+      toast(context, 'التعرف على الكلام مش متاح على الجهاز ده، هستخدم جملة تجريبية.');
+      await _simulateMic();
+      return;
+    }
+    _gotFinal = false;
+    setState(() => _listening = true);
+    await _stt.listen(
+      localeId: _locale,
+      listenFor: const Duration(seconds: 25),
+      pauseFor: const Duration(seconds: 3),
+      listenOptions: stt.SpeechListenOptions(partialResults: true, cancelOnError: true),
+      onResult: (r) {
+        if (!mounted) return;
+        setState(() => _tx.text = r.recognizedWords);
+        if (r.finalResult && !_gotFinal) {
+          _gotFinal = true;
+          setState(() => _listening = false);
+          _run();
+        }
+      },
+    );
+  }
+
+  Future<void> _simulateMic() async {
     setState(() => _listening = true);
     await Future.delayed(const Duration(milliseconds: 1400));
     if (!mounted) return;
-    final s = _samples[math.Random().nextInt(_samples.length)];
-    _tx.text = s;
+    _tx.text = _samples[math.Random().nextInt(_samples.length)];
     setState(() => _listening = false);
     _run();
   }
@@ -104,12 +173,12 @@ class _State extends State<SpeechToSignScreen> {
             minLines: 3,
             maxLines: 5,
             style: const TextStyle(fontSize: 17),
-            decoration: const InputDecoration(labelText: 'النص المسموع', hintText: 'اكتب جملة أو اضغط محاكاة الميكروفون', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: 'النص المسموع', hintText: 'اكتب جملة أو اضغط تحدث الآن', border: OutlineInputBorder()),
           ),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
             FilledButton(onPressed: _run, child: const Text('ترجمة إلى إشارة')),
-            OutlinedButton.icon(onPressed: _mic, icon: const Icon(Icons.mic), label: const Text('محاكاة الميكروفون')),
+            OutlinedButton.icon(onPressed: _mic, icon: Icon(_listening ? Icons.stop : Icons.mic), label: Text(_listening ? 'إيقاف الاستماع' : 'تحدث الآن')),
             TextButton(
                 onPressed: () {
                   _ctrl.stop();
@@ -123,7 +192,7 @@ class _State extends State<SpeechToSignScreen> {
                 child: const Text('مسح')),
           ]),
           if (_listening)
-            Padding(padding: const EdgeInsets.only(top: 8), child: Text('جاري الاستماع إلى البروش...', style: TextStyle(color: cs.onSurfaceVariant))),
+            Padding(padding: const EdgeInsets.only(top: 8), child: Text('جاري الاستماع... تحدث الآن بالعربي', style: TextStyle(color: cs.onSurfaceVariant))),
         ])),
         AppCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
