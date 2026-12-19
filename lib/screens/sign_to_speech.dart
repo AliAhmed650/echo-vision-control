@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../data/signs.dart';
 import '../state.dart';
 import '../widgets/common.dart';
@@ -148,6 +150,20 @@ class _State extends State<SignToSpeechScreen> with SingleTickerProviderStateMix
 
     return AppPage('ترجمة الإشارة إلى صوت', 'البروش يلتقط الإشارات ويحوّلها إلى كلام عربي.', [
       if (!app.running) StoppedBanner(() => toast(context, app.toggleSystem())),
+      AppCard(
+          child: Row(children: [
+        const Icon(Icons.videocam_outlined),
+        const SizedBox(width: 10),
+        const Expanded(child: Text('عايز تجرب بكاميرا حقيقية؟ افتح Sign Lab، سجّل إشاراتك وجرّب التعرف عليها.')),
+        const SizedBox(width: 8),
+        FilledButton.tonal(
+          onPressed: () => launchUrl(
+            kIsWeb ? Uri.base.resolve('signlab/') : Uri.parse('https://aliahmed650.github.io/echo-vision-control/signlab/'),
+            mode: LaunchMode.externalApplication,
+          ),
+          child: const Text('فتح Sign Lab'),
+        ),
+      ])),
       TwoCol([
         ClipRRect(
           borderRadius: BorderRadius.circular(16),

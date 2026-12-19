@@ -14,6 +14,10 @@ perms = '''    <uses-permission android:name="android.permission.INTERNET"/>
         <intent>
             <action android:name="android.speech.RecognitionService"/>
         </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
+        </intent>
     </queries>
     '''
 s = s.replace('<application', perms + '<application', 1)
