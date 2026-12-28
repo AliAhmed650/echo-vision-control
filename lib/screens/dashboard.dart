@@ -173,7 +173,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Row(children: [
             Icon(Icons.square, size: 10, color: cs.primary),
             const Text(' إشارة إلى صوت   ', style: TextStyle(fontSize: 12)),
-            const Icon(Icons.square, size: 10, color: Colors.green),
+            Icon(Icons.square, size: 10, color: cs.secondary),
             const Text(' صوت إلى إشارة', style: TextStyle(fontSize: 12)),
           ]),
           const SizedBox(height: 10),
@@ -187,7 +187,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         child: Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                       FractionallySizedBox(heightFactor: (d.$2 / mx).clamp(.03, 1), child: Container(width: 12, decoration: BoxDecoration(color: cs.primary, borderRadius: const BorderRadius.vertical(top: Radius.circular(4))))),
                       const SizedBox(width: 3),
-                      FractionallySizedBox(heightFactor: (d.$3 / mx).clamp(.03, 1), child: Container(width: 12, decoration: const BoxDecoration(color: Colors.green, borderRadius: BorderRadius.vertical(top: Radius.circular(4))))),
+                      FractionallySizedBox(heightFactor: (d.$3 / mx).clamp(.03, 1), child: Container(width: 12, decoration: BoxDecoration(color: cs.secondary, borderRadius: const BorderRadius.vertical(top: Radius.circular(4))))),
                     ])),
                     const SizedBox(height: 4),
                     Text(wd[d.$1.weekday - 1].substring(0, 3), style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant)),
@@ -216,7 +216,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         for (final h in app.history.take(4))
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: Icon(h.dir == 's2t' ? Icons.sign_language : Icons.mic, color: h.dir == 's2t' ? cs.primary : Colors.green),
+            leading: Icon(h.dir == 's2t' ? Icons.sign_language : Icons.mic, color: h.dir == 's2t' ? cs.primary : cs.secondary),
             title: Text(h.text, style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text('${dayLabel(h.ts)} ${fmtTime(h.ts)}'),
           ),

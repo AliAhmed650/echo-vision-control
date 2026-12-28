@@ -86,8 +86,8 @@ class _State extends State<HistoryScreen> {
       children.add(AppCard(
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         CircleAvatar(
-            backgroundColor: (s2t ? cs.primary : Colors.green).withValues(alpha: .15),
-            child: Icon(s2t ? Icons.sign_language : Icons.mic, color: s2t ? cs.primary : Colors.green)),
+            backgroundColor: (s2t ? cs.primary : cs.secondary).withValues(alpha: .15),
+            child: Icon(s2t ? Icons.sign_language : Icons.mic, color: s2t ? cs.primary : cs.secondary)),
         const SizedBox(width: 12),
         Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

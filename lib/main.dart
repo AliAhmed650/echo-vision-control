@@ -17,10 +17,58 @@ Future<void> main() async {
 
 class EchoApp extends StatelessWidget {
   const EchoApp({super.key});
-  ThemeData _theme(Brightness b) => ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2C68CC), brightness: b),
-      );
+  // Blue-only palette: navy surfaces, one cobalt primary, a cyan-blue secondary, an indigo tertiary.
+  // Status colors (green/orange/red) stay in the screens because they carry meaning.
+  ThemeData _theme(Brightness b) {
+    final dark = b == Brightness.dark;
+    final base = ColorScheme.fromSeed(seedColor: const Color(0xFF1D5FD1), brightness: b);
+    final cs = dark
+        ? base.copyWith(
+            primary: const Color(0xFF8DB6FF),
+            onPrimary: const Color(0xFF002B6B),
+            primaryContainer: const Color(0xFF14409A),
+            onPrimaryContainer: const Color(0xFFD6E4FF),
+            secondary: const Color(0xFF6CC3F0),
+            onSecondary: const Color(0xFF00334A),
+            secondaryContainer: const Color(0xFF0E4A6B),
+            onSecondaryContainer: const Color(0xFFCDEBFB),
+            tertiary: const Color(0xFFA5ADFF),
+            tertiaryContainer: const Color(0xFF2E3A9E),
+            surface: const Color(0xFF0A1220),
+            onSurface: const Color(0xFFE6EEF9),
+            onSurfaceVariant: const Color(0xFF9FB1CA),
+            surfaceContainerLowest: const Color(0xFF070D18),
+            surfaceContainerLow: const Color(0xFF0E182A),
+            surfaceContainer: const Color(0xFF111D31),
+            surfaceContainerHigh: const Color(0xFF182843),
+            surfaceContainerHighest: const Color(0xFF1E3050),
+            outline: const Color(0xFF7F93B0),
+            outlineVariant: const Color(0xFF22344F),
+          )
+        : base.copyWith(
+            primary: const Color(0xFF1D5FD1),
+            onPrimary: Colors.white,
+            primaryContainer: const Color(0xFFD6E4FF),
+            onPrimaryContainer: const Color(0xFF001B45),
+            secondary: const Color(0xFF0B7FB5),
+            onSecondary: Colors.white,
+            secondaryContainer: const Color(0xFFD2EBFA),
+            onSecondaryContainer: const Color(0xFF00283C),
+            tertiary: const Color(0xFF4F5BD5),
+            tertiaryContainer: const Color(0xFFE0E2FF),
+            surface: const Color(0xFFF6F9FE),
+            onSurface: const Color(0xFF0E1B2E),
+            onSurfaceVariant: const Color(0xFF475A75),
+            surfaceContainerLowest: Colors.white,
+            surfaceContainerLow: const Color(0xFFEEF3FB),
+            surfaceContainer: const Color(0xFFE8EFFA),
+            surfaceContainerHigh: const Color(0xFFE1E9F6),
+            surfaceContainerHighest: const Color(0xFFDAE3F2),
+            outline: const Color(0xFF6B7C97),
+            outlineVariant: const Color(0xFFC3CEE0),
+          );
+    return ThemeData(useMaterial3: true, colorScheme: cs, scaffoldBackgroundColor: cs.surface);
+  }
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: app,
