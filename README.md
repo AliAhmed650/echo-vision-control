@@ -29,3 +29,9 @@ Native iOS (optional): run the "Build iOS" workflow, download the .ipa, sideload
 - Connect from Dashboard / Settings -> "اتصال". Without a device the app stays in simulation mode.
 - `firmware/esp32_echo_link.ino` — test sketch for an ESP32 to verify the link before camera/mic code exists.
 - Android APK: Actions -> "Build Android (APK)" -> Run workflow, then download `app-release.apk` from the repo's Releases.
+
+## Sign Lab (step 3) — real camera sign recognition
+`web/signlab/index.html` is published with the web app at `<site>/signlab/`.
+Open it in the phone/PC browser: start camera -> record ~20 samples per sign -> "تجربة" tab recognises them live
+(MediaPipe hand landmarks + k-NN on a 1.5 s landmark sequence). Data is stored in the browser (IndexedDB) and can be exported/imported as JSON.
+Recognised signs are broadcast on `BroadcastChannel('echo-vision')` and via `postMessage` (for embedding in the app in the next step).

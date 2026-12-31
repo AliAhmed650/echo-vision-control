@@ -1,6 +1,9 @@
 """Adds the permissions this app needs to the generated AndroidManifest.xml (run by CI)."""
 p = 'android/app/src/main/AndroidManifest.xml'
 s = open(p, encoding='utf-8').read()
+if 'RECORD_AUDIO' in s:
+    print('manifest already patched')
+    raise SystemExit(0)
 perms = '''    <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>

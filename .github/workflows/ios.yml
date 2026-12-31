@@ -1,0 +1,30 @@
+# Builds an UNSIGNED iOS .ipa on GitHub's macOS runner (no Mac needed).
+# Download it from the run's Artifacts, then sideload with Sideloadly or AltStore
+# using a free Apple ID (the app expires after 7 days and must be re-installed).
+name: Build iOS (unsigned ipa)
+on:
+  workflow_dispatch:
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate platform folders (keeps our lib/ and pubspec)
+        run: |
+          cp -r lib /tmp/lib && cp pubspec.yaml /tmp/pubspec.yaml
+          flutter create . --project-name echo_vision_control --org com.aliahmed --platforms=ios
+          rm -rf lib && cp -r /tmp/lib lib && cp /tmp/pubspec.yaml pubspec.yaml && rm -rf test
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign
+      - name: Package ipa
+        run: |
+          mkdir -p Payload && cp -r build/ios/iphoneos/Runner.app Payload/
+          zip -qr EchoVisionControl.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EchoVisionControl-ipa
+          path: EchoVisionControl.ipa

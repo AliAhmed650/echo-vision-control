@@ -1,3 +1,5 @@
+# Builds the Flutter web app and publishes it on GitHub Pages.
+# One-time: repo Settings -> Pages -> Source = "GitHub Actions".
 name: Deploy web (GitHub Pages)
 on:
   push:
@@ -19,7 +21,7 @@ jobs:
         with:
           channel: stable
           cache: true
-      - name: Generate platform folders
+      - name: Generate platform folders (keeps our lib/ and pubspec)
         run: |
           cp -r lib /tmp/lib && cp pubspec.yaml /tmp/pubspec.yaml
           flutter create . --project-name echo_vision_control --org com.aliahmed --platforms=web
