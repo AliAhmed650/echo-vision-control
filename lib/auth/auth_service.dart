@@ -77,11 +77,11 @@ class AuthService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Returns true when the user is signed in, false when an email confirmation is required first.
+  /// Creates an already-confirmed account (no email needed) through the `ev-signup` function, then signs in.
+  /// Returns true: the user is signed in.
   Future<bool> signUp(String mail, String password) async {
-    final r = await _post('/auth/v1/signup', {'email': mail.trim(), 'password': password});
-    if (r['access_token'] == null) return false;
-    await _startSession(r);
+    await _post('/functions/v1/ev-signup', {'email': mail.trim(), 'password': password});
+    await signIn(mail, password);
     return true;
   }
 
@@ -164,14 +164,14 @@ class AuthService extends ChangeNotifier {
     final c = '${j['error_code'] ?? j['code'] ?? ''}';
     final msg = '${j['msg'] ?? j['message'] ?? j['error_description'] ?? ''}'.toLowerCase();
     if (c == 'invalid_credentials' || msg.contains('invalid login')) return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
-    if (c == 'user_already_exists' || msg.contains('already registered')) return 'هذا البريد مسجّل من قبل. جرّب تسجيل الدخول.';
+    if (c == 'user_already_exists' || c == 'email_exists' || msg.contains('already registered')) return 'هذا البريد مسجّل من قبل. جرّب تسجيل الدخول.';
     if (c == 'email_not_confirmed') return 'يجب تأكيد البريد الإلكتروني أولاً من الرسالة التي وصلتك.';
     if (c == 'weak_password') return 'كلمة المرور ضعيفة. استخدم 6 أحرف على الأقل.';
     if (c == 'validation_failed' || c == 'email_address_invalid' || msg.contains('invalid format') || msg.contains('unable to validate email')) {
       return 'البريد الإلكتروني غير صالح.';
     }
     if (c.contains('rate_limit') || code == 429) return 'محاولات كثيرة. انتظر قليلاً ثم حاول مرة أخرى.';
-    if (c == 'signup_disabled') return 'إنشاء الحسابات متوقف حالياً.';
+    if (c == 'signup_disabled') return 'لا يمكن إنشاء حساب بهذا البريد.';
     if (c == 'refresh_token_not_found' || c == 'refresh_token_already_used' || c == 'session_not_found') return 'انتهت الجلسة. سجّل الدخول مرة أخرى.';
     return 'حدث خطأ. حاول مرة أخرى.';
   }
