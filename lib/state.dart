@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'auth/auth_service.dart';
 import 'data/signs.dart';
 import 'link/device_link.dart';
 import 'link/protocol.dart';
@@ -100,34 +101,19 @@ class AppState extends ChangeNotifier {
   bool running = false, mutedSpk = false, mutedMic = false;
   DateTime? since;
   String? pendingT2S;
+  String? uid, email; // signed-in user: every stored value belongs to this account
+  Timer? _pushT;
+  String _lastPushed = '';
 
   late SharedPreferences _p;
   final FlutterTts _tts = FlutterTts();
   final ValueNotifier<bool> speaking = ValueNotifier(false);
   Timer? _batt, _speakT;
 
+  String _k(String k) => uid == null ? k : 'u.$uid.$k';
+
   Future<void> init() async {
     _p = await SharedPreferences.getInstance();
-    _read('settings', (m) => settings.load(m));
-    _read('avatar', (m) => avatar.load(m));
-    _read('brooch', (m) => brooch.load(m));
-    _read('glasses', (m) => glasses.load(m));
-    mutedSpk = _p.getBool('mutedSpk') ?? false;
-    mutedMic = _p.getBool('mutedMic') ?? false;
-    final ps = _p.getString('presets');
-    if (ps != null) {
-      try {
-        presets = (jsonDecode(ps) as List).map((e) => AvatarPreset(e['name'], AvatarConfig()..load(e['cfg']))).toList();
-      } catch (_) {}
-    }
-    final hs = _p.getString('history');
-    if (hs != null) {
-      try {
-        history = (jsonDecode(hs) as List).map((e) => HistoryItem.fromJson(e)).toList();
-      } catch (_) {}
-    } else {
-      history = _seed();
-    }
     _tts.setCompletionHandler(() => speaking.value = false);
     _tts.setErrorHandler((_) => speaking.value = false);
     _batt = Timer.periodic(const Duration(seconds: 15), (_) {
@@ -140,42 +126,149 @@ class AppState extends ChangeNotifier {
   }
 
   void _read(String k, void Function(Map<String, dynamic>) f) {
-    final s = _p.getString(k);
+    final s = _p.getString(_k(k));
     if (s == null) return;
     try {
       f(jsonDecode(s) as Map<String, dynamic>);
     } catch (_) {}
   }
 
-  List<HistoryItem> _seed() {
-    final now = DateTime.now();
-    const rows = [
-      ['s2t', 'مرحبا أنا اسمي علي', .93, 2.0, 310], ['t2s', 'كيف حالك', 0.0, 2.2, 0],
-      ['s2t', 'أحتاج مساعدة', .88, 5.0, 280], ['t2s', 'أين الحمام', 0.0, 7.0, 0],
-      ['s2t', 'شكرا', .97, 26.0, 250], ['s2t', 'أريد ماء', .81, 27.0, 330],
-      ['t2s', 'صباح الخير', 0.0, 30.0, 0], ['s2t', 'نعم أنا بخير', .9, 50.0, 300],
-      ['t2s', 'دكتور مستشفى', 0.0, 52.0, 0], ['s2t', 'مع السلامة', .95, 75.0, 260],
-      ['t2s', 'شكرا من فضلك', 0.0, 78.0, 0], ['s2t', 'أين دكتور', .79, 99.0, 340],
-      ['t2s', 'أنا تعبان', 0.0, 121.0, 0], ['s2t', 'أحبك', .92, 146.0, 270],
-    ];
-    var i = 0;
-    return [
-      for (final r in rows)
-        HistoryItem('d${i++}', r[0] as String, r[1] as String, (r[2] as num).toDouble(), r[4] as int,
-            now.subtract(Duration(minutes: ((r[3] as double) * 60).round())), fav: i == 3, demo: true)
-    ];
+  /// Everything that belongs to one account, as plain JSON.
+  Map<String, dynamic> exportData() => {
+        'settings': settings.toJson(),
+        'avatar': avatar.toJson(),
+        'brooch': brooch.toJson(),
+        'glasses': glasses.toJson(),
+        'mutedSpk': mutedSpk,
+        'mutedMic': mutedMic,
+        'presets': [for (final x in presets) {'name': x.name, 'cfg': x.cfg.toJson()}],
+        'history': [for (final h in history) h.toJson()],
+      };
+
+  void importData(Map<String, dynamic> m) {
+    void sec(String k, void Function(Map<String, dynamic>) f) {
+      try {
+        final v = m[k];
+        if (v is Map) f(Map<String, dynamic>.from(v));
+      } catch (_) {}
+    }
+
+    sec('settings', settings.load);
+    sec('avatar', avatar.load);
+    sec('brooch', brooch.load);
+    sec('glasses', glasses.load);
+    mutedSpk = m['mutedSpk'] ?? false;
+    mutedMic = m['mutedMic'] ?? false;
+    try {
+      final ps = m['presets'];
+      if (ps is List && ps.isNotEmpty) {
+        presets = [for (final e in ps) AvatarPreset(e['name'], AvatarConfig()..load(Map<String, dynamic>.from(e['cfg'])))];
+      }
+    } catch (_) {}
+    try {
+      final hs = m['history'];
+      if (hs is List) history = [for (final e in hs) HistoryItem.fromJson(Map<String, dynamic>.from(e))];
+    } catch (_) {}
+  }
+
+  /// Back to a brand-new, unused state.
+  void _resetData() {
+    settings.reset();
+    avatar.reset();
+    presets = [AvatarPreset('الافتراضي', AvatarConfig())];
+    brooch..on = true..display = true..battery = 82;
+    glasses..on = true..display = true..battery = 64;
+    history = [];
+    mutedSpk = mutedMic = false;
+    running = false;
+    since = null;
+    pendingT2S = null;
+  }
+
+  void _loadLocal() {
+    _read('settings', settings.load);
+    _read('avatar', avatar.load);
+    _read('brooch', brooch.load);
+    _read('glasses', glasses.load);
+    mutedSpk = _p.getBool(_k('mutedSpk')) ?? false;
+    mutedMic = _p.getBool(_k('mutedMic')) ?? false;
+    final ps = _p.getString(_k('presets'));
+    if (ps != null) {
+      try {
+        presets = (jsonDecode(ps) as List).map((e) => AvatarPreset(e['name'], AvatarConfig()..load(e['cfg']))).toList();
+      } catch (_) {}
+    }
+    final hs = _p.getString(_k('history'));
+    if (hs != null) {
+      try {
+        history = (jsonDecode(hs) as List).map((e) => HistoryItem.fromJson(e)).toList();
+      } catch (_) {}
+    }
+  }
+
+  /// A user signed in: show only that user's data (cloud copy first, then the local copy, else brand new).
+  Future<void> startSession(String id, String mail) async {
+    uid = id;
+    email = mail;
+    _resetData();
+    Map<String, dynamic>? cloud;
+    var online = true;
+    try {
+      cloud = await auth.pull();
+    } catch (_) {
+      online = false;
+    }
+    if (cloud != null) {
+      importData(cloud);
+    } else {
+      _loadLocal();
+    }
+    _lastPushed = online && cloud != null ? jsonEncode(cloud) : '';
+    save();
+  }
+
+  /// The user signed out: push pending changes, drop every trace of their data from memory.
+  Future<void> endSession() async {
+    _pushT?.cancel();
+    try {
+      await _push();
+    } catch (_) {}
+    await detach(true, notify: false);
+    await detach(false, notify: false);
+    uid = null;
+    email = null;
+    _resetData();
+    _lastPushed = '';
+    notifyListeners();
+  }
+
+  Future<void> _push() async {
+    if (uid == null) return;
+    final data = exportData();
+    final j = jsonEncode(data);
+    if (j == _lastPushed) return;
+    await auth.push(data);
+    _lastPushed = j;
   }
 
   /// Persist everything and rebuild listeners.
   void save() {
-    _p.setString('settings', jsonEncode(settings.toJson()));
-    _p.setString('avatar', jsonEncode(avatar.toJson()));
-    _p.setString('brooch', jsonEncode(brooch.toJson()));
-    _p.setString('glasses', jsonEncode(glasses.toJson()));
-    _p.setBool('mutedSpk', mutedSpk);
-    _p.setBool('mutedMic', mutedMic);
-    _p.setString('presets', jsonEncode([for (final x in presets) {'name': x.name, 'cfg': x.cfg.toJson()}]));
-    _p.setString('history', jsonEncode([for (final h in history) h.toJson()]));
+    if (uid != null) {
+      _p.setString(_k('settings'), jsonEncode(settings.toJson()));
+      _p.setString(_k('avatar'), jsonEncode(avatar.toJson()));
+      _p.setString(_k('brooch'), jsonEncode(brooch.toJson()));
+      _p.setString(_k('glasses'), jsonEncode(glasses.toJson()));
+      _p.setBool(_k('mutedSpk'), mutedSpk);
+      _p.setBool(_k('mutedMic'), mutedMic);
+      _p.setString(_k('presets'), jsonEncode([for (final x in presets) {'name': x.name, 'cfg': x.cfg.toJson()}]));
+      _p.setString(_k('history'), jsonEncode([for (final h in history) h.toJson()]));
+      _pushT?.cancel();
+      _pushT = Timer(const Duration(seconds: 3), () async {
+        try {
+          await _push();
+        } catch (_) {}
+      });
+    }
     notifyListeners();
   }
 

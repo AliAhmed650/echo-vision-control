@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../auth/auth_service.dart';
 import '../state.dart';
 import '../widgets/common.dart';
 import '../widgets/connect_sheet.dart';
@@ -37,7 +38,18 @@ class _State extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final s = app.settings;
     final cs = Theme.of(context).colorScheme;
-    return AppPage('الإعدادات', 'تُحفظ تلقائياً على هذا الجهاز.', [
+    return AppPage('الإعدادات', 'تُحفظ تلقائياً في حسابك.', [
+      AppCard(
+          child: Row(children: [
+        CircleAvatar(backgroundColor: cs.primaryContainer, child: Icon(Icons.person, color: cs.onPrimaryContainer)),
+        const SizedBox(width: 12),
+        Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('الحساب', style: TextStyle(fontWeight: FontWeight.w700)),
+          Text(app.email ?? '', textDirection: TextDirection.ltr, style: TextStyle(color: cs.onSurfaceVariant)),
+        ])),
+        OutlinedButton.icon(onPressed: () => auth.signOut(), icon: const Icon(Icons.logout), label: const Text('تسجيل الخروج')),
+      ])),
       TwoCol([
         AppCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

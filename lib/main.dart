@@ -8,10 +8,15 @@ import 'screens/sign_to_speech.dart';
 import 'screens/speech_to_sign.dart';
 import 'state.dart';
 import 'widgets/common.dart';
+import 'auth/auth_service.dart';
+import 'screens/auth_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await app.init();
+  auth.onStart = app.startSession;
+  auth.onEnd = app.endSession;
+  await auth.init();
   runApp(const EchoApp());
 }
 
@@ -90,8 +95,22 @@ class EchoApp extends StatelessWidget {
             _ => ThemeMode.system,
           },
           builder: (c, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
-          home: const Shell(),
+          home: const AuthGate(),
         ),
+      );
+}
+
+/// Shows the sign-in page until a user is signed in; then the app with only that user's data.
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: auth,
+        builder: (context, _) => switch (auth.status) {
+          AuthStatus.loading => const Scaffold(body: Center(child: CircularProgressIndicator())),
+          AuthStatus.signedOut => const AuthScreen(),
+          AuthStatus.signedIn => const Shell(),
+        },
       );
 }
 
